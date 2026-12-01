@@ -30,6 +30,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <string.h>
+#include <errno.h>
 
 #include "board.h"
 #include "irq.h"
@@ -262,10 +263,31 @@ static void _radio_set(bool rx)
     }
     netopt_state_t st = rx ? NETOPT_STATE_IDLE : NETOPT_STATE_SLEEP;
     int r = gnrc_netapi_set(_netif->pid, NETOPT_STATE, 0, &st, sizeof(st));
-    if (r < 0) {
+    if (r < 0 && r != -EALREADY) {      /* -EALREADY: already in that state */
         LOG("[WARN] NETOPT_STATE %s failed (%d)\n", rx ? "IDLE" : "SLEEP", r);
     }
 }
+
+#if !PP_BATTERY
+/* radio state read back from the driver (submac: SLEEP = off, IDLE = RX) */
+static const char *_radio_state_str(void)
+{
+    if (!_netif) {
+        return "MISSING";
+    }
+    netopt_state_t st;
+    if (gnrc_netapi_get(_netif->pid, NETOPT_STATE, 0, &st, sizeof(st)) < 0) {
+        return "?";
+    }
+    switch (st) {
+    case NETOPT_STATE_SLEEP: return "sleep";
+    case NETOPT_STATE_IDLE:  return "rx";
+    case NETOPT_STATE_RX:    return "rx";
+    case NETOPT_STATE_TX:    return "tx";
+    default:                 return "other";
+    }
+}
+#endif
 
 static void _send(counters_t *c)
 {
@@ -327,7 +349,16 @@ static void _run_phase(unsigned idx, uint32_t cycle)
     bool max_active = ph->max && _max_on;
     bool tx_active = ph->tx && _netif;
 
+    /* flush what accumulated during the blinks (a sensor that stayed on from
+     * the previous phase is not polled while blinking), outside the window */
     counters_t c = { 0 };
+    if (max_active) {
+        hr_poll();
+    }
+    if (imu_active) {
+        _imu_drain(&c);
+        c = (counters_t){ 0 };
+    }
     uint32_t ovf0 = hr_overflows();
 #if !PP_BATTERY
     uint64_t idle0 = _idle_us();
@@ -381,7 +412,7 @@ static void _run_phase(unsigned idx, uint32_t cycle)
     LOG("PHASE %u/%u cycle=%lu name=%s dur_ms=%lu cpu_active=%u.%02u%% "
         "imu_win=%lu lr_trig=%lu imu_samples=%lu imu_ovr=%lu "
         "fifo_reads=%lu fifo_ovf=%lu pkts=%lu tx_err=%lu bpm=%u "
-        "imu=%s max=%s radio=%s log_drop=%lu\n",
+        "imu=%s max=%s radio=%s radio_end=%s log_drop=%lu\n",
         num, (unsigned)N_PHASES, (unsigned long)cycle, ph->name, (unsigned long)dur,
         act_x100 / 100, act_x100 % 100,
         (unsigned long)c.imu_windows, (unsigned long)c.lr_triggers,
@@ -392,7 +423,7 @@ static void _run_phase(unsigned idx, uint32_t cycle)
         imu_active ? "on" : (_imu_ok ? "off" : "MISSING"),
         max_active ? "on" : (_max_ok ? "off" : "MISSING"),
         _netif ? (ph->radio_rx ? "rx" : "sleep") : "MISSING",
-        (unsigned long)_log_drop);
+        _radio_state_str(), (unsigned long)_log_drop);
 #else
     (void)dur;
     (void)cycle;

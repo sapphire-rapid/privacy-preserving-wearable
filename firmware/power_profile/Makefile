@@ -41,6 +41,10 @@ USEMODULE += netdev_default
 USEMODULE += auto_init_gnrc_netif
 USEMODULE += gnrc_ipv6_default
 USEMODULE += gnrc_sock_udp
+# No router solicitations: a 6LoWPAN host sends RS forever (RFC 6775 backoff,
+# up to every 60 s) and every TX leaves the radio in RX, which silently woke it
+# in the "radio asleep" phases. Phase 6 only needs link-local multicast.
+CFLAGS += -DCONFIG_GNRC_IPV6_NIB_NO_RTR_SOL=1
 
 # ---- stdio ---------------------------------------------------------------------
 ifeq (1,$(BATTERY))

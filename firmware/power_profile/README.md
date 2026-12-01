@@ -111,6 +111,15 @@ life_h = 250 mAh × 0.8 / I_avg
 factor 0.8 is the usable fraction of the nominal capacity. Example: I_avg = 7.5 mA gives
 250 × 0.8 / 7.5 = 26.7 h.
 
+## Router solicitations are disabled
+
+The firmware is built with `CONFIG_GNRC_IPV6_NIB_NO_RTR_SOL=1`. A 6LoWPAN host keeps
+sending router solicitations forever (RFC 6775 backoff, up to one every 60 s), and the
+IEEE 802.15.4 SubMAC leaves the radio in RX after every transmission. In the first
+test run this woke the radio during the "asleep" phases (phase 5 found it already in
+RX). Without router solicitations nothing transmits on its own, and phase 6 needs only
+link-local multicast.
+
 ## Known effects included in every phase (same as the real firmware)
 
 * `ztimer_usec` (TIMER0 at 1 MHz, so HFCLK runs) stays on permanently, because
