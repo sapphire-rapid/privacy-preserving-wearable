@@ -1,0 +1,90 @@
+2026-12-02T21:15:17.903 | HOST opened /dev/ttyACM0
+2026-12-02T21:15:18.431 | URGTEST begin build=d06fe94 vectors=17 sizeof(urg_t)=18 thresholds: REST_S=60 HR=50..100 HR_ABN_S=30 LIE_S=60 RECOVER_S=5 NOBEAT_S=10 HOLD_S=30
+2026-12-02T21:15:18.432 | URGTEST vec 01 chk=2 PASS | 01 normal rest HR70 -> U0
+2026-12-02T21:15:18.433 | URGTEST vec 02 chk=4 PASS | 02 rest + HR45 31s -> U1 (29s -> U0)
+2026-12-02T21:15:18.433 | URGTEST vec 03 chk=2 PASS | 03a HR49 abnormal (low edge)
+2026-12-02T21:15:18.434 | URGTEST vec 04 chk=1 PASS | 03b HR50 normal
+2026-12-02T21:15:18.435 | URGTEST vec 05 chk=1 PASS | 03c HR100 normal
+2026-12-02T21:15:18.436 | URGTEST vec 06 chk=2 PASS | 03d HR101 abnormal (high edge)
+2026-12-02T21:15:18.437 | URGTEST vec 07 chk=2 PASS | 04 HR140 while moving -> U0 (motion gate)
+2026-12-02T21:15:18.437 | URGTEST vec 08 chk=3 PASS | 05 U1 needs rest_s>=60
+2026-12-02T21:15:18.438 | URGTEST vec 09 chk=3 PASS | 06 U1->U0 hold 29s/31s
+2026-12-02T21:15:18.439 | URGTEST vec 10 chk=7 PASS | 07 fall + movement -> U2, U0 after HOLD_S
+2026-12-02T21:15:18.440 | URGTEST vec 11 chk=5 PASS | 08 fall + still 59s U2 / 61s U3
+2026-12-02T21:15:18.440 | URGTEST vec 12 chk=3 PASS | 09 4 moving s do not recover, lie counted from last move
+2026-12-02T21:15:18.442 | URGTEST vec 13 chk=6 PASS | 10 fall+lie+HR40 30s -> U4, hold, U3
+2026-12-02T21:15:18.442 | URGTEST vec 14 chk=4 PASS | 11 fall+lie+skin+no beat 10s -> U4
+2026-12-02T21:15:18.443 | URGTEST vec 15 chk=3 PASS | 12 fall+lie+NO skin no beat -> U3
+2026-12-02T21:15:18.445 | URGTEST vec 16 chk=7 PASS | 13 lying, 5 cumulative moving s -> recovered
+2026-12-02T21:15:18.445 | URGTEST vec 17 chk=4 PASS | 14 new trigger restarts the fall
+2026-12-02T21:15:18.447 | URGTEST real-pipeline win=0 p=0.9999 pipeline_trigger=1 (expect 1) U@1=2 U@61=3 U@70=3 PASS
+2026-12-02T21:15:18.449 | URGTEST real-pipeline win=6 p=0.6295 pipeline_trigger=0 (expect 0) U@1=0 U@61=0 U@70=0 PASS
+2026-12-02T21:15:18.472 | URGTEST timing worst_update_us=52 (ztimer_usec read overhead: min 1 max 2 us) avg_over_10000=2054 ns
+2026-12-02T21:15:18.472 | URGTEST SUMMARY vectors 17/17 PASS (59 checkpoints), real-pipeline 2/2 PASS => ALL PASS
+2026-12-02T21:15:26.473 | URGTEST begin build=d06fe94 vectors=17 sizeof(urg_t)=18 thresholds: REST_S=60 HR=50..100 HR_ABN_S=30 LIE_S=60 RECOVER_S=5 NOBEAT_S=10 HOLD_S=30
+2026-12-02T21:15:26.473 | URGTEST vec 01 chk=2 PASS | 01 normal rest HR70 -> U0
+2026-12-02T21:15:26.474 | URGTEST vec 02 chk=4 PASS | 02 rest + HR45 31s -> U1 (29s -> U0)
+2026-12-02T21:15:26.475 | URGTEST vec 03 chk=2 PASS | 03a HR49 abnormal (low edge)
+2026-12-02T21:15:26.475 | URGTEST vec 04 chk=1 PASS | 03b HR50 normal
+2026-12-02T21:15:26.476 | URGTEST vec 05 chk=1 PASS | 03c HR100 normal
+2026-12-02T21:15:26.477 | URGTEST vec 06 chk=2 PASS | 03d HR101 abnormal (high edge)
+2026-12-02T21:15:26.478 | URGTEST vec 07 chk=2 PASS | 04 HR140 while moving -> U0 (motion gate)
+2026-12-02T21:15:26.479 | URGTEST vec 08 chk=3 PASS | 05 U1 needs rest_s>=60
+2026-12-02T21:15:26.480 | URGTEST vec 09 chk=3 PASS | 06 U1->U0 hold 29s/31s
+2026-12-02T21:15:26.480 | URGTEST vec 10 chk=7 PASS | 07 fall + movement -> U2, U0 after HOLD_S
+2026-12-02T21:15:26.481 | URGTEST vec 11 chk=5 PASS | 08 fall + still 59s U2 / 61s U3
+2026-12-02T21:15:26.481 | URGTEST vec 12 chk=3 PASS | 09 4 moving s do not recover, lie counted from last move
+2026-12-02T21:15:26.483 | URGTEST vec 13 chk=6 PASS | 10 fall+lie+HR40 30s -> U4, hold, U3
+2026-12-02T21:15:26.484 | URGTEST vec 14 chk=4 PASS | 11 fall+lie+skin+no beat 10s -> U4
+2026-12-02T21:15:26.485 | URGTEST vec 15 chk=3 PASS | 12 fall+lie+NO skin no beat -> U3
+2026-12-02T21:15:26.486 | URGTEST vec 16 chk=7 PASS | 13 lying, 5 cumulative moving s -> recovered
+2026-12-02T21:15:26.487 | URGTEST vec 17 chk=4 PASS | 14 new trigger restarts the fall
+2026-12-02T21:15:26.489 | URGTEST real-pipeline win=0 p=0.9999 pipeline_trigger=1 (expect 1) U@1=2 U@61=3 U@70=3 PASS
+2026-12-02T21:15:26.490 | URGTEST real-pipeline win=6 p=0.6295 pipeline_trigger=0 (expect 0) U@1=0 U@61=0 U@70=0 PASS
+2026-12-02T21:15:26.513 | URGTEST timing worst_update_us=41 (ztimer_usec read overhead: min 1 max 22 us) avg_over_10000=2054 ns
+2026-12-02T21:15:26.514 | URGTEST SUMMARY vectors 17/17 PASS (59 checkpoints), real-pipeline 2/2 PASS => ALL PASS
+2026-12-02T21:15:34.514 | URGTEST begin build=d06fe94 vectors=17 sizeof(urg_t)=18 thresholds: REST_S=60 HR=50..100 HR_ABN_S=30 LIE_S=60 RECOVER_S=5 NOBEAT_S=10 HOLD_S=30
+2026-12-02T21:15:34.515 | URGTEST vec 01 chk=2 PASS | 01 normal rest HR70 -> U0
+2026-12-02T21:15:34.515 | URGTEST vec 02 chk=4 PASS | 02 rest + HR45 31s -> U1 (29s -> U0)
+2026-12-02T21:15:34.516 | URGTEST vec 03 chk=2 PASS | 03a HR49 abnormal (low edge)
+2026-12-02T21:15:34.517 | URGTEST vec 04 chk=1 PASS | 03b HR50 normal
+2026-12-02T21:15:34.518 | URGTEST vec 05 chk=1 PASS | 03c HR100 normal
+2026-12-02T21:15:34.518 | URGTEST vec 06 chk=2 PASS | 03d HR101 abnormal (high edge)
+2026-12-02T21:15:34.519 | URGTEST vec 07 chk=2 PASS | 04 HR140 while moving -> U0 (motion gate)
+2026-12-02T21:15:34.520 | URGTEST vec 08 chk=3 PASS | 05 U1 needs rest_s>=60
+2026-12-02T21:15:34.521 | URGTEST vec 09 chk=3 PASS | 06 U1->U0 hold 29s/31s
+2026-12-02T21:15:34.522 | URGTEST vec 10 chk=7 PASS | 07 fall + movement -> U2, U0 after HOLD_S
+2026-12-02T21:15:34.522 | URGTEST vec 11 chk=5 PASS | 08 fall + still 59s U2 / 61s U3
+2026-12-02T21:15:34.523 | URGTEST vec 12 chk=3 PASS | 09 4 moving s do not recover, lie counted from last move
+2026-12-02T21:15:34.524 | URGTEST vec 13 chk=6 PASS | 10 fall+lie+HR40 30s -> U4, hold, U3
+2026-12-02T21:15:34.525 | URGTEST vec 14 chk=4 PASS | 11 fall+lie+skin+no beat 10s -> U4
+2026-12-02T21:15:34.526 | URGTEST vec 15 chk=3 PASS | 12 fall+lie+NO skin no beat -> U3
+2026-12-02T21:15:34.527 | URGTEST vec 16 chk=7 PASS | 13 lying, 5 cumulative moving s -> recovered
+2026-12-02T21:15:34.528 | URGTEST vec 17 chk=4 PASS | 14 new trigger restarts the fall
+2026-12-02T21:15:34.530 | URGTEST real-pipeline win=0 p=0.9999 pipeline_trigger=1 (expect 1) U@1=2 U@61=3 U@70=3 PASS
+2026-12-02T21:15:34.532 | URGTEST real-pipeline win=6 p=0.6295 pipeline_trigger=0 (expect 0) U@1=0 U@61=0 U@70=0 PASS
+2026-12-02T21:15:34.555 | URGTEST timing worst_update_us=51 (ztimer_usec read overhead: min 1 max 22 us) avg_over_10000=2054 ns
+2026-12-02T21:15:34.555 | URGTEST SUMMARY vectors 17/17 PASS (59 checkpoints), real-pipeline 2/2 PASS => ALL PASS
+2026-12-02T21:15:42.556 | URGTEST begin build=d06fe94 vectors=17 sizeof(urg_t)=18 thresholds: REST_S=60 HR=50..100 HR_ABN_S=30 LIE_S=60 RECOVER_S=5 NOBEAT_S=10 HOLD_S=30
+2026-12-02T21:15:42.556 | URGTEST vec 01 chk=2 PASS | 01 normal rest HR70 -> U0
+2026-12-02T21:15:42.557 | URGTEST vec 02 chk=4 PASS | 02 rest + HR45 31s -> U1 (29s -> U0)
+2026-12-02T21:15:42.557 | URGTEST vec 03 chk=2 PASS | 03a HR49 abnormal (low edge)
+2026-12-02T21:15:42.558 | URGTEST vec 04 chk=1 PASS | 03b HR50 normal
+2026-12-02T21:15:42.559 | URGTEST vec 05 chk=1 PASS | 03c HR100 normal
+2026-12-02T21:15:42.560 | URGTEST vec 06 chk=2 PASS | 03d HR101 abnormal (high edge)
+2026-12-02T21:15:42.561 | URGTEST vec 07 chk=2 PASS | 04 HR140 while moving -> U0 (motion gate)
+2026-12-02T21:15:42.561 | URGTEST vec 08 chk=3 PASS | 05 U1 needs rest_s>=60
+2026-12-02T21:15:42.563 | URGTEST vec 09 chk=3 PASS | 06 U1->U0 hold 29s/31s
+2026-12-02T21:15:42.563 | URGTEST vec 10 chk=7 PASS | 07 fall + movement -> U2, U0 after HOLD_S
+2026-12-02T21:15:42.564 | URGTEST vec 11 chk=5 PASS | 08 fall + still 59s U2 / 61s U3
+2026-12-02T21:15:42.564 | URGTEST vec 12 chk=3 PASS | 09 4 moving s do not recover, lie counted from last move
+2026-12-02T21:15:42.566 | URGTEST vec 13 chk=6 PASS | 10 fall+lie+HR40 30s -> U4, hold, U3
+2026-12-02T21:15:42.566 | URGTEST vec 14 chk=4 PASS | 11 fall+lie+skin+no beat 10s -> U4
+2026-12-02T21:15:42.567 | URGTEST vec 15 chk=3 PASS | 12 fall+lie+NO skin no beat -> U3
+2026-12-02T21:15:42.569 | URGTEST vec 16 chk=7 PASS | 13 lying, 5 cumulative moving s -> recovered
+2026-12-02T21:15:42.569 | URGTEST vec 17 chk=4 PASS | 14 new trigger restarts the fall
+2026-12-02T21:15:42.571 | URGTEST real-pipeline win=0 p=0.9999 pipeline_trigger=1 (expect 1) U@1=2 U@61=3 U@70=3 PASS
+2026-12-02T21:15:42.573 | URGTEST real-pipeline win=6 p=0.6295 pipeline_trigger=0 (expect 0) U@1=0 U@61=0 U@70=0 PASS
+2026-12-02T21:15:42.596 | URGTEST timing worst_update_us=51 (ztimer_usec read overhead: min 1 max 22 us) avg_over_10000=2054 ns
+2026-12-02T21:15:42.596 | URGTEST SUMMARY vectors 17/17 PASS (59 checkpoints), real-pipeline 2/2 PASS => ALL PASS
+2026-12-02T21:15:47.934 | HOST capture end
