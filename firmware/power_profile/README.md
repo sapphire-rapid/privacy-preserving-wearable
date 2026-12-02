@@ -9,7 +9,7 @@ It runs the real code, compiled unchanged from its home directories through
 
 | Reused file | What it does here |
 |---|---|
-| `../fall_imu/imu.c` | LSM6DS3TR-C on I2C_DEV(1)/0x6A, DRDY-gated sampling, accelerometer 26 Hz (`CTRL1_XL = 0x24`) |
+| `../fall_imu/imu.c` | LSM6DS3TR-C on I2C_DEV(1)/0x6A, DRDY-gated sampling, accelerometer 26 Hz (`CTRL1_XL = 0x24`); gyroscope powered down here (see below) |
 | `../fall_imu/pipeline.c` + `include/fall_features.h`, `fall_model.h` | 52-sample window, stride 13, 9 features + LR, trigger at p ≥ 0.835 |
 | `../mesh/mesh_node/max30102_hr.c` | MAX30102 SpO2 mode 100 Hz, LED PA 0x24, FIFO drained every 100 ms, HR peak detector |
 | `../mesh/rpl_tuning.mk` | TX power +8 dBm (its RPL settings do nothing here: `gnrc_rpl` is not built in) |
@@ -23,8 +23,8 @@ for **60 s**.
 
 | Phase | Blinks | State held for 60 s |
 |--:|--:|---|
-| 1 | 1 | **baseline**: radio `NETOPT_STATE_SLEEP`, IMU powered down (ODR_XL = ODR_G = 0), MAX30102 shutdown (`MODE_CONFIG.SHDN`), CPU idle |
-| 2 | 2 | **IMU only**: 26 Hz DRDY sampling + features + LR on every window |
+| 1 | 1 | **baseline**: radio `NETOPT_STATE_SLEEP`, IMU powered down (ODR_XL = 0, gyro off), MAX30102 shutdown (`MODE_CONFIG.SHDN`), CPU idle |
+| 2 | 2 | **IMU only**: accelerometer 26 Hz DRDY sampling + features + LR on every window (gyro off) |
 | 3 | 3 | **MAX30102 only**: SpO2 mode at 100 Hz, FIFO read every 100 ms + HR algorithm |
 | 4 | 4 | **IMU + MAX30102 + inference** (full sensing load) |
 | 5 | 5 | **radio listening** (`NETOPT_STATE_IDLE`), sensors off |
@@ -46,7 +46,11 @@ make -C firmware/power_profile flash UF2_SOFTDEV=DROP BATTERY=1    # (b) battery
 
 * **(a) serial (default)**: prints one `PHASE` line at the end of each phase over
   USB CDC-ACM, for example:
-  `PHASE 7/7 cycle=1 name=node dur_ms=60000 cpu_active=… imu_win=… lr_trig=… imu_samples=… imu_ovr=… fifo_reads=… fifo_ovf=… pkts=… tx_err=… bpm=… imu=on max=on radio=rx log_drop=0`.
+  `PHASE 7/7 cycle=1 name=node dur_ms=60000 cpu_active=… imu_win=… lr_trig=… imu_samples=… imu_ovr=… fifo_reads=… fifo_ovf=… pkts=… tx_err=… bpm=… imu=on ctrl1_xl=0x24 ctrl2_g=0x00 max=on radio=rx radio_end=rx log_drop=0`.
+  `radio` is the state the phase asked for. `radio_end` is the state read back from the
+  driver at the end of the phase; the two must match. `ctrl1_xl` / `ctrl2_g` are the
+  IMU registers read back at the end of the phase: `0x24` / `0x00` in the IMU phases,
+  `0x04` / `0x00` otherwise.
   `cpu_active` is 100 % minus the time no thread was scheduled (`schedstatistics`).
   It is the CPU on-time for the datasheet energy model. ISR time while the CPU is
   sleeping counts as idle. The other counters give the duty of each part (IMU
@@ -128,6 +132,13 @@ link-local multicast.
 * Once `imu_init()` has run, the fall_imu sampler thread wakes every 5 ms
   (`ztimer_usec`) even while stopped. This happens in phases 1, 3, 5 and 6 as well;
   `cpu_active` in build (a) shows how much it costs.
-* In the IMU phases the gyroscope runs at 52 Hz, as configured by `lsm6dsxx_init()` in
-  fall_imu, although the fall model only uses the accelerometer. In the "off" state
-  both accelerometer and gyroscope are powered down.
+* (Not an extra cost here, but different from the existing firmware.) `lsm6dsxx_init()`
+  starts the gyroscope at 52 Hz (`CTRL2_G = 0x30`), but the fall model (acc9 LR) uses
+  the accelerometer only. power_profile writes `CTRL2_G = 0x00` right after init, reads
+  it back (`INIT … ctrl2_g_init=0x30 ctrl2_g=0x00 (gyro off)`), and keeps the gyro off in
+  every phase. For comparison (checked, not changed): fall_imu (PR #3) leaves the gyro
+  running at 52 Hz. Its `imu.c` passes `gyro_odr = 52 Hz` to `lsm6dsxx_init()`, and its
+  logged `i` output shows `CTRL2_G=0x30` after every successful init, including the
+  final 26 Hz build `1703861`. mesh_node never initialises the IMU, so the IMU stays at
+  its power-on defaults: accelerometer and gyro both powered down, but still supplied
+  through P1.08 by `board_init()`.

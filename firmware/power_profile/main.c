@@ -118,7 +118,8 @@ typedef struct {
 
 static bool _imu_ok, _max_ok;
 static bool _imu_on, _max_on;
-static uint8_t _ctrl2_g;            /* gyro config as set by imu_init() */
+static uint8_t _ctrl2_g_init;       /* CTRL2_G as lsm6dsxx_init() left it (gyro 52 Hz) */
+static uint8_t _ctrl2_g;            /* CTRL2_G read back after powering the gyro down */
 static gnrc_netif_t *_netif;
 static fall_pipe_t _pipe;
 static uint32_t _seq;
@@ -212,9 +213,10 @@ static int _i2c_rd(i2c_t dev, uint8_t addr, uint8_t reg, uint8_t *val)
     return r;
 }
 
-/* IMU: power-down = ODR_XL = 0 and ODR_G = 0 (FS bits kept, so imu_set_odr_hz()
- * restores CTRL1_XL to 0x24); power-up = the fall_imu config (accel 26 Hz from
- * fall_model.h, gyro as lsm6dsxx_init() left it) + the DRDY sampler. */
+/* IMU: power-down = ODR_XL = 0 (FS bits kept, so imu_set_odr_hz() restores
+ * CTRL1_XL to 0x24); power-up = accel 26 Hz (fall_model.h) + the DRDY sampler.
+ * The gyroscope stays powered down (CTRL2_G = 0x00) in every phase: the fall
+ * model (acc9 LR) uses the accelerometer only. */
 static void _imu_set(bool on)
 {
     if (!_imu_ok || on == _imu_on) {
@@ -222,7 +224,6 @@ static void _imu_set(bool on)
     }
     if (on) {
         imu_set_odr_hz(SAMPLE_RATE_HZ);
-        _i2c_wr(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL2_G, _ctrl2_g);
         fall_pipe_reset(&_pipe);
         imu_start();
     }
@@ -232,7 +233,6 @@ static void _imu_set(bool on)
         if (_i2c_rd(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL1_XL, &c1) == 0) {
             _i2c_wr(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL1_XL, c1 & 0x0F);
         }
-        _i2c_wr(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL2_G, 0x00);
     }
     _imu_on = on;
 }
@@ -406,13 +406,18 @@ static void _run_phase(unsigned idx, uint32_t cycle)
 
 #if !PP_BATTERY
     uint64_t idle = _idle_us() - idle0;
+    uint8_t c1 = 0xFF, c2 = 0xFF;       /* IMU config read back (0xFF: no IMU/read error) */
+    if (_imu_ok) {
+        _i2c_rd(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL1_XL, &c1);
+        _i2c_rd(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL2_G, &c2);
+    }
     uint64_t dur_us = (uint64_t)dur * 1000U;
     unsigned act_x100 = (idle >= dur_us) ? 0
                       : (unsigned)(((dur_us - idle) * 10000U) / dur_us);
     LOG("PHASE %u/%u cycle=%lu name=%s dur_ms=%lu cpu_active=%u.%02u%% "
         "imu_win=%lu lr_trig=%lu imu_samples=%lu imu_ovr=%lu "
         "fifo_reads=%lu fifo_ovf=%lu pkts=%lu tx_err=%lu bpm=%u "
-        "imu=%s max=%s radio=%s radio_end=%s log_drop=%lu\n",
+        "imu=%s ctrl1_xl=0x%02X ctrl2_g=0x%02X max=%s radio=%s radio_end=%s log_drop=%lu\n",
         num, (unsigned)N_PHASES, (unsigned long)cycle, ph->name, (unsigned long)dur,
         act_x100 / 100, act_x100 % 100,
         (unsigned long)c.imu_windows, (unsigned long)c.lr_triggers,
@@ -420,7 +425,7 @@ static void _run_phase(unsigned idx, uint32_t cycle)
         (unsigned long)c.fifo_reads, (unsigned long)c.fifo_ovf,
         (unsigned long)c.pkts, (unsigned long)c.tx_err,
         (unsigned)(_max_ok ? hr_bpm() : 0),
-        imu_active ? "on" : (_imu_ok ? "off" : "MISSING"),
+        imu_active ? "on" : (_imu_ok ? "off" : "MISSING"), c1, c2,
         max_active ? "on" : (_max_ok ? "off" : "MISSING"),
         _netif ? (ph->radio_rx ? "rx" : "sleep") : "MISSING",
         _radio_state_str(), (unsigned long)_log_drop);
@@ -441,12 +446,17 @@ int main(void)
     /* radio */
     _netif = gnrc_netif_iter(NULL);
 
-    /* IMU: fall_imu init (accel 26 Hz FS 16 g, BDU), remember the gyro config */
+    /* IMU: fall_imu init (accel 26 Hz FS 16 g, BDU; lsm6dsxx_init() also starts
+     * the gyro at 52 Hz), then power the gyro down right away and read it back */
     _imu_ok = (imu_init() == 0);
     if (_imu_ok) {
         _imu_on = true;
+        if (_i2c_rd(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL2_G, &_ctrl2_g_init) != 0) {
+            _ctrl2_g_init = 0xFF;
+        }
+        _i2c_wr(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL2_G, 0x00);
         if (_i2c_rd(IMU_I2C, IMU_ADDR, LSM6DSXX_REG_CTRL2_G, &_ctrl2_g) != 0) {
-            _ctrl2_g = 0;
+            _ctrl2_g = 0xFF;
         }
         _imu_set(false);
     }
@@ -468,9 +478,10 @@ int main(void)
     LOG("\n### power_profile %s phases=%u phase_ms=%u settle_ms=%u poll_ms=%u tx_ms=%u\n",
         PP_BATTERY ? "battery" : "serial", (unsigned)N_PHASES, (unsigned)PP_PHASE_MS,
         (unsigned)PP_SETTLE_MS, (unsigned)PP_POLL_MS, (unsigned)PP_TX_PERIOD_MS);
-    LOG("INIT imu=%s ctrl2_g=0x%02X odr=%u Hz thr=%.3f max30102=%s (probe rc=%d id=0x%02X) "
+    LOG("INIT imu=%s ctrl2_g_init=0x%02X ctrl2_g=0x%02X (gyro %s) odr=%u Hz thr=%.3f max30102=%s (probe rc=%d id=0x%02X) "
         "netif=%d\n",
-        _imu_ok ? "ok" : "FAIL", _ctrl2_g, (unsigned)SAMPLE_RATE_HZ, (double)FALL_PROB_THR,
+        _imu_ok ? "ok" : "FAIL", _ctrl2_g_init, _ctrl2_g,
+        (_ctrl2_g & 0xF0) ? "ON" : "off", (unsigned)SAMPLE_RATE_HZ, (double)FALL_PROB_THR,
         _max_ok ? "ok" : "MISSING", pr, part, _netif ? (int)_netif->pid : -1);
     if (!_max_ok) {
         LOG("[WARN] MAX30102 not found on I2C_DEV(0)/0x%02X: phases 3/4/7 keep their "
