@@ -127,9 +127,9 @@ static uint32_t _seq;
 
 /* ---- serial logger (serial build only) ------------------------------------- */
 #if !PP_BATTERY
-#define LOG_SLOTS       (16U)       /* > LOG_QUEUE + 1: a slot is never reused in flight */
+#define LOG_SLOTS       (12U)       /* > LOG_QUEUE + 1: a slot is never reused in flight */
 #define LOG_QUEUE       (8U)        /* power of two (msg queue) */
-#define LOG_LINE        (256U)
+#define LOG_LINE        (384U)      /* longest PHASE line is ~255 chars at 3-digit counts */
 
 static char _log_buf[LOG_SLOTS][LOG_LINE];
 static unsigned _log_wr;
@@ -163,8 +163,11 @@ static void _log(const char *fmt, ...)
     char *slot = _log_buf[_log_wr % LOG_SLOTS];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(slot, LOG_LINE, fmt, ap);
+    int n = vsnprintf(slot, LOG_LINE, fmt, ap);
     va_end(ap);
+    if (n >= (int)LOG_LINE) {           /* truncated: keep the line terminated */
+        slot[LOG_LINE - 2] = '\n';
+    }
     msg_t m = { .content.ptr = slot };
     if (msg_try_send(&m, _log_pid) == 1) {
         _log_wr++;
