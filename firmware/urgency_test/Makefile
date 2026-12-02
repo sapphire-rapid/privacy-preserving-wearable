@@ -19,6 +19,11 @@ INCLUDES += -I$(COMMON_DIR) -I$(FALL_IMU_DIR) -I$(FALL_IMU_DIR)/include
 USEMODULE += ztimer_msec
 USEMODULE += ztimer_usec
 
+# the real-pipeline vector runs fall_pipe_push (features: ~350 B stack) from main, and the report
+# uses newlib printf with %f: the default ~1.5 kB main stack overflowed (same setting as power_profile)
+USEMODULE += printf_float
+CFLAGS += -DTHREAD_STACKSIZE_MAIN=4096
+
 # everything (app, reuse module, RIOT) builds with -Werror
 CFLAGS += -Werror
 
