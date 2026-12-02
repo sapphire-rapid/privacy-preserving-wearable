@@ -50,7 +50,9 @@ make -C firmware/power_profile flash UF2_SOFTDEV=DROP BATTERY=1    # (b) battery
   `radio` is the state the phase asked for. `radio_end` is the state read back from the
   driver at the end of the phase; the two must match. `ctrl1_xl` / `ctrl2_g` are the
   IMU registers read back at the end of the phase: `0x24` / `0x00` in the IMU phases,
-  `0x04` / `0x00` otherwise.
+  `0x04` / `0x00` otherwise. `fifo_ovf_at_ms` is the time into the phase of the first
+  poll that found MAX30102 samples lost (`-1`: none). `bpm` is printed only while the
+  MAX30102 is running (0 otherwise).
   `cpu_active` is 100 % minus the time no thread was scheduled (`schedstatistics`).
   It is the CPU on-time for the datasheet energy model. ISR time while the CPU is
   sleeping counts as idle. The other counters give the duty of each part (IMU

@@ -112,6 +112,7 @@ typedef struct {
     uint32_t lr_triggers;
     uint32_t fifo_reads;
     uint32_t fifo_ovf;
+    int32_t  fifo_ovf_at_ms;    /* phase time of the first poll that saw an overflow, -1: none */
     uint32_t pkts;
     uint32_t tx_err;
 } counters_t;
@@ -186,13 +187,27 @@ static void _sleep_until(uint32_t deadline)
     }
 }
 
+/* sleep in <= PP_POLL_MS steps; a MAX30102 that stays on across a phase
+ * boundary keeps being drained (its 32-sample FIFO lasts 320 ms at 100 Hz) */
+static void _sleep_polling(uint32_t ms)
+{
+    while (ms) {
+        uint32_t d = (ms > PP_POLL_MS) ? PP_POLL_MS : ms;
+        ztimer_sleep(ZTIMER_MSEC, d);
+        if (_max_on) {
+            hr_poll();
+        }
+        ms -= d;
+    }
+}
+
 static void _blink(unsigned n)
 {
     for (unsigned i = 0; i < n; i++) {
         LED0_ON;
-        ztimer_sleep(ZTIMER_MSEC, PP_BLINK_ON_MS);
+        _sleep_polling(PP_BLINK_ON_MS);
         LED0_OFF;
-        ztimer_sleep(ZTIMER_MSEC, PP_BLINK_OFF_MS);
+        _sleep_polling(PP_BLINK_OFF_MS);
     }
     LED0_OFF;
 }
@@ -349,16 +364,16 @@ static void _run_phase(unsigned idx, uint32_t cycle)
     bool max_active = ph->max && _max_on;
     bool tx_active = ph->tx && _netif;
 
-    /* flush what accumulated during the blinks (a sensor that stayed on from
-     * the previous phase is not polled while blinking), outside the window */
+    /* flush what accumulated during the blinks / state change, outside the window
+     * (the MAX30102 is also drained while blinking, see _sleep_polling()) */
     counters_t c = { 0 };
     if (max_active) {
         hr_poll();
     }
     if (imu_active) {
         _imu_drain(&c);
-        c = (counters_t){ 0 };
     }
+    c = (counters_t){ .fifo_ovf_at_ms = -1 };
     uint32_t ovf0 = hr_overflows();
 #if !PP_BATTERY
     uint64_t idle0 = _idle_us();
@@ -386,8 +401,12 @@ static void _run_phase(unsigned idx, uint32_t cycle)
         if ((imu_active || max_active) && (int32_t)(now - next_poll) >= 0) {
             next_poll += PP_POLL_MS;
             if (max_active) {
+                uint32_t ovf_before = hr_overflows();
                 hr_poll();
                 c.fifo_reads++;
+                if (c.fifo_ovf_at_ms < 0 && hr_overflows() != ovf_before) {
+                    c.fifo_ovf_at_ms = (int32_t)(now - t0);
+                }
             }
             if (imu_active) {
                 _imu_drain(&c);
@@ -416,15 +435,15 @@ static void _run_phase(unsigned idx, uint32_t cycle)
                       : (unsigned)(((dur_us - idle) * 10000U) / dur_us);
     LOG("PHASE %u/%u cycle=%lu name=%s dur_ms=%lu cpu_active=%u.%02u%% "
         "imu_win=%lu lr_trig=%lu imu_samples=%lu imu_ovr=%lu "
-        "fifo_reads=%lu fifo_ovf=%lu pkts=%lu tx_err=%lu bpm=%u "
+        "fifo_reads=%lu fifo_ovf=%lu fifo_ovf_at_ms=%ld pkts=%lu tx_err=%lu bpm=%u "
         "imu=%s ctrl1_xl=0x%02X ctrl2_g=0x%02X max=%s radio=%s radio_end=%s log_drop=%lu\n",
         num, (unsigned)N_PHASES, (unsigned long)cycle, ph->name, (unsigned long)dur,
         act_x100 / 100, act_x100 % 100,
         (unsigned long)c.imu_windows, (unsigned long)c.lr_triggers,
         (unsigned long)c.imu_samples, (unsigned long)(imu_active ? imu_overruns() : 0),
-        (unsigned long)c.fifo_reads, (unsigned long)c.fifo_ovf,
+        (unsigned long)c.fifo_reads, (unsigned long)c.fifo_ovf, (long)c.fifo_ovf_at_ms,
         (unsigned long)c.pkts, (unsigned long)c.tx_err,
-        (unsigned)(_max_ok ? hr_bpm() : 0),
+        (unsigned)(max_active ? hr_bpm() : 0),
         imu_active ? "on" : (_imu_ok ? "off" : "MISSING"), c1, c2,
         max_active ? "on" : (_max_ok ? "off" : "MISSING"),
         _netif ? (ph->radio_rx ? "rx" : "sleep") : "MISSING",
